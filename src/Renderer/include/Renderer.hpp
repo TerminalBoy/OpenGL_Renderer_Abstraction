@@ -1098,6 +1098,142 @@ public:
 
 };
 
+class CubeMap {
+private:
+  unsigned int _id{};
+  
+  std::array<std::filesystem::path, 6> FacesPath;
+  unsigned char* local_buffer{nullptr};
+  std::int32_t width{};
+  std::int32_t height{};
+  std::int32_t bits_per_pixel{};
+
+public:
+  // not copyable
+  CubeMap(const CubeMap& other) = delete;
+  CubeMap& operator=(const CubeMap& other) = delete;
+
+  CubeMap(CubeMap&& other) noexcept
+    :  
+    _id(std::exchange(other._id, 0)),
+    FacesPath(std::move(other.FacesPath)),
+    local_buffer(std::exchange(other.local_buffer, nullptr)),
+    width(std::exchange(other.width, 0)),
+    height(std::exchange(other.height, 0)),
+    bits_per_pixel(std::exchange(other.bits_per_pixel, 0))
+  {
+
+  }
+
+  CubeMap& operator=(CubeMap&& other) {
+    if (this != &other) {
+      // delete the current object resources
+      // ...
+      VALIDATE_GL_(glDeleteTextures(1, &_id));  
+
+      _id = std::exchange(other._id, 0);
+      FacesPath = std::move(other.FacesPath);
+      local_buffer = std::exchange(other.local_buffer, nullptr);
+      width = std::exchange(other.width, 0);
+      height = std::exchange(other.height, 0);
+      bits_per_pixel = std::exchange(other.bits_per_pixel, 0);
+    }
+    return *this;
+  }
+
+  CubeMap(){
+    VALIDATE_GL_(glGenTextures(1, &_id));
+  }
+
+  CubeMap(
+          std::filesystem::path PositiveX, 
+          std::filesystem::path NegativeX,
+
+          std::filesystem::path PositiveY,
+          std::filesystem::path NegativeY,
+
+          std::filesystem::path PositiveZ,
+          std::filesystem::path NegativeZ
+
+          ) {
+    VALIDATE_GL_(glGenTextures(1, &_id));
+    Bind();
+    SetFile(PositiveX, NegativeX, PositiveY, NegativeY, PositiveZ, NegativeZ);
+    UnBind();
+  }
+
+  ~CubeMap(){
+    UnBind();
+    VALIDATE_GL_(glDeleteTextures(1, &_id));
+  }
+
+  void Bind(){
+    VALIDATE_GL_(glBindTexture(GL_TEXTURE_CUBE_MAP, _id));
+  }
+
+  void UnBind(){
+    VALIDATE_GL_(glBindTexture(GL_TEXTURE_CUBE_MAP, 0));
+  }
+
+  void SetFile
+          (
+          std::filesystem::path PositiveX, 
+          std::filesystem::path NegativeX,
+
+          std::filesystem::path PositiveY,
+          std::filesystem::path NegativeY,
+
+          std::filesystem::path PositiveZ,
+          std::filesystem::path NegativeZ
+
+
+          ) {
+
+    FacesPath[0] = PositiveX;
+    FacesPath[1] = NegativeX;
+
+    FacesPath[2] = PositiveY;
+    FacesPath[3] = NegativeY;
+    
+    FacesPath[4] = PositiveZ;
+    FacesPath[5] = NegativeZ;
+
+    for(std::size_t i{}; i < FacesPath.size(); ++i){
+      std::string lexical_path = normalize_windows_linux_path(FacesPath[i]).string();
+
+      local_buffer = stbi_load(lexical_path.c_str(), &width, &height, &bits_per_pixel, 3);
+      
+      if (!local_buffer){
+        std::cerr << "Failed to load texture in stbi_image :" << lexical_path << std::endl;
+        assert("Failed to load texture in stbi_image :" && 0);
+      }
+
+      VALIDATE_GL_(glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, local_buffer));
+
+      VALIDATE_GL_(glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR));
+      VALIDATE_GL_(glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR));
+      VALIDATE_GL_(glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE));
+      VALIDATE_GL_(glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE));
+      VALIDATE_GL_(glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE));
+
+
+      if (local_buffer) {
+        stbi_image_free(local_buffer);
+        local_buffer = nullptr;
+      
+        std::cout << "CubeMap Texture: " << lexical_path << " [" <<  width << "x" << height << "] | Decoded RGBA: " 
+        << (static_cast<double>(width) * static_cast<double>(height)  * 4.0) / static_cast<double>(1024*1024) << " MiB \n";
+
+      }
+
+    }
+
+  }
+
+
+
+};
+
 // making mesh abstractions
 
 class Vertex {
