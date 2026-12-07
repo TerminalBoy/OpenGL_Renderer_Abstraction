@@ -1167,7 +1167,8 @@ public:
     VALIDATE_GL_(glDeleteTextures(1, &_id));
   }
 
-  void Bind(){
+  void Bind(int slot = 0){
+    VALIDATE_GL_(glActiveTexture(GL_TEXTURE0 + slot));
     VALIDATE_GL_(glBindTexture(GL_TEXTURE_CUBE_MAP, _id));
   }
 
@@ -1201,6 +1202,7 @@ public:
     for(std::size_t i{}; i < FacesPath.size(); ++i){
       std::string lexical_path = normalize_windows_linux_path(FacesPath[i]).string();
 
+      stbi_set_flip_vertically_on_load(0); // no flipping for cubemap textures
       local_buffer = stbi_load(lexical_path.c_str(), &width, &height, &bits_per_pixel, 3);
       
       if (!local_buffer){

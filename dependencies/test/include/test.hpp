@@ -7277,6 +7277,485 @@ class TestDepthTesting {
 
 
 
+  class TestSkyBox {
+    int m_window_width{};
+    int m_window_height{};
+    GLFWwindow* m_window;
+    Camera m_camera;
+       
+    std::array<float, 4*6> m_NormalizedScreenSpace {
+      // screen x,y  |  tex x,y 
+      -1.0f,  1.0f,    0.0f, 1.0f,
+      -1.0f, -1.0f,    0.0f, 0.0f,
+       1.0f,  1.0f,    1.0f, 1.0f,
+
+       1.0f,  1.0f,    1.0f, 1.0f,
+      -1.0f, -1.0f,    0.0f, 0.0f,
+       1.0f, -1.0f,    1.0f, 0.0f,
+    };
+
+    std::array<float, 3*6*6> m_NormalizedCube {
+       
+        // front
+      -0.5f,  0.5f, 0.5f,
+      -0.5f, -0.5f, 0.5f,
+       0.5f,  0.5f, 0.5f,
+          
+       0.5f,  0.5f, 0.5f,
+      -0.5f, -0.5f, 0.5f,
+       0.5f, -0.5f, 0.5f,
+          
+      // back
+          
+      -0.5f,  0.5f, -0.5f,
+       0.5f,  0.5f, -0.5f,
+      -0.5f, -0.5f, -0.5f,
+          
+          
+       0.5f,  0.5f, -0.5f,
+       0.5f, -0.5f, -0.5f,
+      -0.5f, -0.5f, -0.5f,
+          
+      // left
+          
+      -0.5f,  0.5f,  0.5f,
+      -0.5f,  0.5f, -0.5f,
+      -0.5f, -0.5f, -0.5f,
+          
+      -0.5f,  0.5f,  0.5f,
+      -0.5f, -0.5f, -0.5f,
+      -0.5f, -0.5f,  0.5f,
+          
+          
+      //right
+          
+       0.5f,  0.5f,  0.5f,
+       0.5f, -0.5f, -0.5f,
+       0.5f,  0.5f, -0.5f,
+          
+          
+       0.5f,  0.5f,  0.5f,
+       0.5f, -0.5f,  0.5f,
+       0.5f, -0.5f, -0.5f,
+          
+          
+      //up
+          
+       -0.5f, 0.5f,  0.5f,
+        0.5f, 0.5f, -0.5f,
+       -0.5f, 0.5f, -0.5f,
+          
+       -0.5f, 0.5f,  0.5f,
+        0.5f, 0.5f,  0.5f,
+        0.5f, 0.5f, -0.5f,
+          
+          
+      //down
+          
+          
+       -0.5f, -0.5f,  0.5f,
+       -0.5f, -0.5f, -0.5f,
+        0.5f, -0.5f, -0.5f,
+          
+          
+       -0.5f, -0.5f,  0.5f,
+        0.5f, -0.5f,  0.5f,
+        0.5f, -0.5f, -0.5f,
+
+    };
+
+    
+    struct DirectionalLight{
+    	glm::vec3 direction;
+
+    	glm::vec3 ambient;
+    	glm::vec3 diffuse;
+    	glm::vec3 specular;
+      glm::vec3 color;
+      bool enabled;
+    };
+
+    struct PointLight {
+    	glm::vec3 scale;
+      glm::mat4 mat_model;
+      
+      glm::vec3 pos;
+
+    	glm::vec3 ambient;
+    	glm::vec3 diffuse;
+    	glm::vec3 specular;
+
+    	glm::vec3 color;
+
+    	float atten_constant;
+    	float atten_linear;
+    	float atten_quadratic;
+      bool enabled;
+    };
+
+    struct Spotlight {
+    	glm::vec3 pos;
+    	glm::vec3 color;
+    	glm::vec3 direction;
+    	glm::vec3 ambient;
+    	glm::vec3 diffuse;
+    	glm::vec3 specular;
+    	float atten_constant;
+    	float atten_linear;
+    	float atten_quadratic;
+    	float cutOff;
+    	float outerCutOff;
+      bool enabled;
+    };
+
+    enum class PostProcessMode{
+      None = 0, 
+      Inversion = 1, 
+      Grayscale = 2, 
+      Kernel = 3, 
+      Blur = 4, 
+      EdgeDetection = 5
+    };
+
+    PostProcessMode m_PostProcessMode = PostProcessMode::None; 
+
+    glm::mat4 m_proj;
+
+
+    DirectionalLight m_sun;
+    PointLight m_bulb;
+    Spotlight m_flashlight;
+
+    ShaderVertex m_vertex_shader;
+    ShaderFragment m_fragment_shader;
+        
+    ShaderProgram m_shader_program;
+    
+    Model Container1;
+    Model Container2;
+    Model Plane;
+    Model Grass;
+    Model Sphere;
+
+    FrameBuffer m_PostProcessFrameBuffer;
+    Texture m_PostProcessTexture;
+    RenderBuffer m_PostProcessRenderBuffer; 
+
+    VertexBuffer m_ScreenSpaceVB;
+    VertexArray m_ScreenSpaceVA;
+
+    ShaderVertex m_PostProcessVertexShader;
+    ShaderFragment m_PostProcessFragmentShader;
+
+    ShaderProgram m_PostProcessShaderProgram;
+
+    VertexBuffer m_NormalizedCubeVB;
+    VertexArray m_NormalizedCubeVA;
+
+
+    ShaderProgram m_SkyBoxShaderProgram;
+
+
+    CubeMap skybox_texture;
+
+    public:
+    static constexpr std::string_view NameString{"SkyBox"};
+    
+    TestSkyBox(GLFWwindow* window)
+    : m_window(window),
+      m_camera(window),
+      
+      m_vertex_shader("dependencies/test_Shaders/TestSkyBox/vertexshader.shader"),
+      m_fragment_shader("dependencies/test_Shaders/TestSkyBox/fragmentshader.shader"),
+    
+      m_shader_program(m_vertex_shader, m_fragment_shader),
+
+      m_PostProcessVertexShader("dependencies/test_Shaders/TestSkyBox/PostProcessVertexShader.shader"),
+      m_PostProcessFragmentShader("dependencies/test_Shaders/TestSkyBox/PostProcessFragmentShader.shader"),
+
+      m_PostProcessShaderProgram(m_PostProcessVertexShader, m_PostProcessFragmentShader),
+      
+      m_SkyBoxShaderProgram("dependencies/test_Shaders/TestSkyBox/SkyBoxVS.shader", 
+                            "dependencies/test_Shaders/TestSkyBox/SkyBoxFS.shader"),
+
+
+      Container1("Assets/3D/TestSkyBox/Container1.obj"),
+      Container2("Assets/3D/TestSkyBox/Container2.obj"),
+      Plane("Assets/3D/TestSkyBox/Plane.obj"),
+      Grass("Assets/3D/TestSkyBox/Grass.obj"),
+      Sphere("Assets/3D/TestSkyBox/Sphere.obj"),
+
+      skybox_texture("Assets/3D/TestSkyBox/right.jpg",
+                     "Assets/3D/TestSkyBox/left.jpg",
+                     "Assets/3D/TestSkyBox/top.jpg",
+                     "Assets/3D/TestSkyBox/bottom.jpg",
+                     "Assets/3D/TestSkyBox/front.jpg",
+                     "Assets/3D/TestSkyBox/back.jpg"
+                    )
+
+    {
+      std::cout << NameString << " Constructed\n";
+
+      glfwGetWindowSize(window, &m_window_width, &m_window_height);
+      m_proj = glm::perspective(glm::radians(45.0f), static_cast<float>(m_window_width) / static_cast<float>(m_window_height), 0.1f, 100.0f);
+
+      m_sun.enabled = true;
+
+      // COMMENTS ARE ONLY FOR MY UNDERSTANDING, as i am currently learing this
+
+      //FrameBuffer configuration
+
+      m_PostProcessFrameBuffer.Bind(); // bind the custom framebuffer
+      
+      m_PostProcessTexture.Bind();
+      m_PostProcessTexture.AllocateOnlyStorage(m_window_width, m_window_height); // allocate gpu storage for a texture of size of (m_window_width * m_window_height)
+      m_PostProcessTexture.UnBind();
+      
+      m_PostProcessRenderBuffer.Bind();
+      m_PostProcessRenderBuffer.AllocateOnlyStorage(m_window_width, m_window_height, GL_DEPTH24_STENCIL8);
+      m_PostProcessRenderBuffer.UnBind();
+
+      // attaching the texture to framebuffer as a color attachment
+      VALIDATE_GL_(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_PostProcessTexture.GetId(), 0));
+
+      //attaching the renderbuffer to the framebuffer object as a depth stencil attachment
+      VALIDATE_GL_(glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_PostProcessRenderBuffer.GetId()));
+
+      // check if framebuffer is complete:
+        if(glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+          std::cout << "ERROR::FRAMEBUFFER:: FrameBuffer imcomplete, inspect code" << std::endl;
+        }
+
+      m_PostProcessFrameBuffer.UnBind(); // unbind the custom framebuffer;
+
+      m_ScreenSpaceVA.bind();
+
+      m_ScreenSpaceVB.bind(GL_ARRAY_BUFFER);
+      m_ScreenSpaceVB.set_data(GL_ARRAY_BUFFER, m_NormalizedScreenSpace, GL_STATIC_DRAW);
+
+      m_ScreenSpaceVA.push_arrtib_pointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(float)*4, sizeof(float)*0);
+      m_ScreenSpaceVA.push_arrtib_pointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(float)*4, sizeof(float)*2);
+
+      m_ScreenSpaceVA.enable(0);
+      m_ScreenSpaceVA.enable(1);
+
+      m_ScreenSpaceVA.Unbind();
+
+
+      // setup cube
+
+      m_NormalizedCubeVA.bind();
+      
+      m_NormalizedCubeVB.bind(GL_ARRAY_BUFFER);
+      m_NormalizedCubeVB.set_data(GL_ARRAY_BUFFER, m_NormalizedCube, GL_STATIC_DRAW);
+      
+      m_NormalizedCubeVA.push_arrtib_pointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(float)*3, sizeof(float)*0);
+
+      m_NormalizedCubeVA.enable(0);
+
+      m_NormalizedCubeVA.Unbind();
+
+
+      // // initializing flashlight
+      m_flashlight.enabled = true;
+      m_flashlight.pos = m_camera.GetPosition(); // !!!! TO BE DONE EVERY FRAME
+      m_flashlight.color = glm::vec3(1.0f);
+      m_flashlight.direction = m_camera.cameraFront; // !!!! TO BE DONE EVERY FRAME
+      m_flashlight.ambient = m_flashlight.color - glm::vec3(0.95f);
+      m_flashlight.diffuse = m_flashlight.color;
+      m_flashlight.specular = m_flashlight.color;
+      m_flashlight.atten_constant = 1.0f;
+      m_flashlight.atten_linear = 0.022f;
+      m_flashlight.atten_quadratic = 0.0019f;
+
+      m_shader_program.SetIgnoreNonExistentUniform(true);
+
+      m_camera.SetCameraEnabled();
+      m_camera.SetDragStyleCamera();
+      m_camera.SetCursorVisible(); // we want the cursor to be visible for a drag style camera
+      //m_camera.SetCursorInvisible(); 
+      // allow proper keyboard and mouse sharing with imgui
+      m_camera.SetMouseSharedWithImGui();
+      m_camera.SetKeyboardSharedWithImGui();
+
+      m_camera.cameraPos = glm::vec3(0.0f, 3.0f, 5.58f);
+
+      // VALIDATE_GL_(glEnable(GL_BLEND));
+      // VALIDATE_GL_(glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA));
+
+      VALIDATE_GL_(glEnable(GL_DEPTH_TEST));
+      VALIDATE_GL_(glEnable(GL_BLEND));
+      
+    }
+
+    ~TestSkyBox(){
+      //VALIDATE_GL_(glDepthFunc(GL_LESS)); // restore default depth function
+      std::cout << NameString << " Deconstructed\n";
+    }
+
+    void OnOpenGLRender(){
+      
+      
+      m_camera.OnOpenGLRender();
+
+      glm::mat4 view = m_camera.GetViewMatrix();
+      
+
+      m_shader_program.Bind();
+
+      m_shader_program.SetUniform1i("rendering_light_source", 0);
+
+      m_shader_program.SetUniformMat4f("model", glm::translate(glm::mat4(1.f), glm::vec3(0.0f)));
+      m_shader_program.SetUniformMat4f("view", view);
+      m_shader_program.SetUniformMat4f("projection", m_proj);
+
+      //   // setting directional light
+      m_shader_program.SetUniform1i("sun.enabled", m_sun.enabled);
+        m_shader_program.SetUniformVec3f("sun.direction", glm::vec3(-1.f, 1.f, 3.f));
+        m_shader_program.SetUniformVec3f("sun.ambient", glm::vec3(0.1f));
+        m_shader_program.SetUniformVec3f("sun.diffuse", glm::vec3(1.f));
+        m_shader_program.SetUniformVec3f("sun.specular", glm::vec3(1.f));
+        m_shader_program.SetUniformVec3f("sun.color", glm::vec3(1.f));
+
+      //   // setting point light
+        m_shader_program.SetUniform1i("bulb.enabled", 0); // will be disabled for this scene
+        m_shader_program.SetUniformVec3f("bulb.pos", m_bulb.pos);
+        m_shader_program.SetUniformVec3f("bulb.ambient", m_bulb.ambient);
+        m_shader_program.SetUniformVec3f("bulb.diffuse", m_bulb.diffuse);
+        m_shader_program.SetUniformVec3f("bulb.specular", m_bulb.specular);
+        m_shader_program.SetUniformVec3f("bulb.color", m_bulb.color);
+        m_shader_program.SetUniform1f("bulb.atten_constant", m_bulb.atten_constant);
+        m_shader_program.SetUniform1f("bulb.atten_linear", m_bulb.atten_linear);
+        m_shader_program.SetUniform1f("bulb.atten_quadratic", m_bulb.atten_quadratic);
+
+      //   // setting spotlight
+        m_flashlight.pos = m_camera.GetPosition();
+        m_flashlight.direction = m_camera.cameraFront;
+        m_shader_program.SetUniform1i("flashlight.enabled", m_flashlight.enabled);
+
+        m_shader_program.SetUniformVec3f("flashlight.pos", m_flashlight.pos);
+        m_shader_program.SetUniformVec3f("flashlight.direction", m_flashlight.direction);
+        m_shader_program.SetUniformVec3f("flashlight.ambient", m_flashlight.ambient);
+        m_shader_program.SetUniformVec3f("flashlight.diffuse", m_flashlight.diffuse);
+        m_shader_program.SetUniformVec3f("flashlight.specular", m_flashlight.specular);
+        m_shader_program.SetUniformVec3f("flashlight.color", m_flashlight.color);
+        m_shader_program.SetUniform1f("flashlight.atten_constant", m_flashlight.atten_constant);
+        m_shader_program.SetUniform1f("flashlight.atten_linear", m_flashlight.atten_linear);
+        m_shader_program.SetUniform1f("flashlight.atten_quadratic", m_flashlight.atten_quadratic);
+        m_shader_program.SetUniform1f("flashlight.cutOff", glm::cos(glm::radians(12.5f)));
+        m_shader_program.SetUniform1f("flashlight.outerCutOff", glm::cos(glm::radians(15.5f)));
+
+
+
+
+      //   // setting camera
+      m_shader_program.SetUniformVec3f("camera.pos", m_camera.GetPosition());
+      
+      // drawing the skybox
+      VALIDATE_GL_(glClearColor(0.1f, 0.1f, 0.1f, 1.f));
+      VALIDATE_GL_(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
+
+      
+      m_SkyBoxShaderProgram.Bind();
+
+      m_NormalizedCubeVA.bind();
+      skybox_texture.Bind();
+
+      m_SkyBoxShaderProgram.SetUniform1i("skybox", 0);
+      m_SkyBoxShaderProgram.SetUniformMat4f("projection", m_proj);
+      m_SkyBoxShaderProgram.SetUniformMat4f("view", view);
+
+
+      VALIDATE_GL_(glDepthMask(GL_FALSE));
+      VALIDATE_GL_(glDrawArrays(GL_TRIANGLES, 0, m_NormalizedCube.size() / 3));
+      VALIDATE_GL_(glDepthMask(GL_TRUE));
+
+      m_NormalizedCubeVA.Unbind();
+      skybox_texture.UnBind();
+
+      m_SkyBoxShaderProgram.UnBind();
+
+
+
+      // draw 3d scene
+      m_shader_program.Bind();
+      //alplha discard is enabled
+
+      m_shader_program.SetUniform1i("alpha_discard", static_cast<int>(true));
+
+      
+      Plane.Draw(m_shader_program);
+      
+      Container1.Draw(m_shader_program);
+      Container2.Draw(m_shader_program);
+      Sphere.Draw(m_shader_program);
+      
+      Grass.Draw(m_shader_program);
+
+      
+
+
+    }
+
+    void processInput(){
+      m_camera.predefined_generic_WASD_control();
+      
+      // flashlight on/off control
+      if (ImGui::IsKeyPressed(ImGuiKey_F, false)){
+        m_flashlight.enabled = !m_flashlight.enabled;
+      }
+
+      // sun on/off control
+      if (ImGui::IsKeyPressed(ImGuiKey_U, false)){
+        m_sun.enabled = !m_sun.enabled;
+      }
+
+    }
+
+    void OnImGuiRender(){
+      ImGui::Text("Press ESC to disable camera and control mouse cursor");
+      ImGui::Text("Press F to toggle flashlight on/off");
+      // ImGui::Text("Press G to toggle bulb on/off");
+      ImGui::Text("Press U to toggle sun on/off");
+
+      ImGui::Spacing();
+      ImGui::Spacing();
+      ImGui::Spacing();
+      ImGui::Spacing();
+
+
+      // ImGui::Text("Select a Post Processing mode :");
+
+      // ImGui::Spacing();
+      
+      // if(ImGui::Button("None / Original")) {
+      //   m_PostProcessMode = PostProcessMode::None;
+      // }
+      // if(ImGui::Button("Negative / Inversion")) {
+      //   m_PostProcessMode = PostProcessMode::Inversion;
+      // }
+      // if(ImGui::Button("Grayscale")) {
+      //   m_PostProcessMode = PostProcessMode::Grayscale;
+      // }
+      // if(ImGui::Button("Kernel")) {
+      //   m_PostProcessMode = PostProcessMode::Kernel;
+      // }
+      // if(ImGui::Button("Blur")) {
+      //   m_PostProcessMode = PostProcessMode::Blur;
+      // }
+      // if(ImGui::Button("Edge Detection")) {
+      //   m_PostProcessMode = PostProcessMode::EdgeDetection;
+      // }
+
+
+
+    }
+
+    
+  };
+
+
+
   template <typename... Tests>
   class TestMenu {
 

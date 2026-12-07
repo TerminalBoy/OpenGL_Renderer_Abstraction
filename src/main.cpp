@@ -81,7 +81,8 @@ int main() {
     test::TestStencilTesting,
     test::TestBlending, 
     test::TestBlendingWBOIT,
-    test::TestPostProcessing
+    test::TestPostProcessing,
+    test::TestSkyBox
     > 
     menu(window);
 
