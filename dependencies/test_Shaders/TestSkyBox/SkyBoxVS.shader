@@ -10,5 +10,6 @@ uniform mat4 view;
 void main(){
   
   TexCoords = aPos;
-  gl_Position = projection * mat4(mat3(view)) * vec4(aPos, 1.0); // discard translation
+  vec4 pos = projection * mat4(mat3(view)) * vec4(aPos, 1.0); // discard translation
+  gl_Position = pos.xyww; // to keep the z value after perspective division equal to 1. so depth = 1, situable for early depth testing
 }

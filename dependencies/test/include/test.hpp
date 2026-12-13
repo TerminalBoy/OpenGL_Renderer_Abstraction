@@ -7584,6 +7584,7 @@ class TestDepthTesting {
       // VALIDATE_GL_(glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA));
 
       VALIDATE_GL_(glEnable(GL_DEPTH_TEST));
+      VALIDATE_GL_(glDepthFunc(GL_LEQUAL)); // depth func less than or equal, for skybox having depth of 1.0
       VALIDATE_GL_(glEnable(GL_BLEND));
       
     }
@@ -7651,31 +7652,12 @@ class TestDepthTesting {
       //   // setting camera
       m_shader_program.SetUniformVec3f("camera.pos", m_camera.GetPosition());
       
-      // drawing the skybox
+
       VALIDATE_GL_(glClearColor(0.1f, 0.1f, 0.1f, 1.f));
       VALIDATE_GL_(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
 
       
-      m_SkyBoxShaderProgram.Bind();
-
-      m_NormalizedCubeVA.bind();
-      skybox_texture.Bind();
-
-      m_SkyBoxShaderProgram.SetUniform1i("skybox", 0);
-      m_SkyBoxShaderProgram.SetUniformMat4f("projection", m_proj);
-      m_SkyBoxShaderProgram.SetUniformMat4f("view", view);
-
-
-      VALIDATE_GL_(glDepthMask(GL_FALSE));
-      VALIDATE_GL_(glDrawArrays(GL_TRIANGLES, 0, m_NormalizedCube.size() / 3));
-      VALIDATE_GL_(glDepthMask(GL_TRUE));
-
-      m_NormalizedCubeVA.Unbind();
-      skybox_texture.UnBind();
-
-      m_SkyBoxShaderProgram.UnBind();
-
-
+      
 
       // draw 3d scene
       m_shader_program.Bind();
@@ -7692,7 +7674,31 @@ class TestDepthTesting {
       
       Grass.Draw(m_shader_program);
 
-      
+
+
+      // drawing the skybox
+      m_SkyBoxShaderProgram.Bind();
+
+      m_NormalizedCubeVA.bind();
+      skybox_texture.Bind();
+
+      m_SkyBoxShaderProgram.SetUniform1i("skybox", 0);
+      m_SkyBoxShaderProgram.SetUniformMat4f("projection", m_proj);
+      m_SkyBoxShaderProgram.SetUniformMat4f("view", view);
+
+
+      //VALIDATE_GL_(glDepthMask(GL_FALSE));
+      VALIDATE_GL_(glDrawArrays(GL_TRIANGLES, 0, m_NormalizedCube.size() / 3));
+      //VALIDATE_GL_(glDepthMask(GL_TRUE));
+
+      m_NormalizedCubeVA.Unbind();
+      skybox_texture.UnBind();
+
+      m_SkyBoxShaderProgram.UnBind();
+
+
+
+
 
 
     }
