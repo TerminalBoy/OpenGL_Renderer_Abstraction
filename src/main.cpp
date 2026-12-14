@@ -83,7 +83,8 @@ int main() {
     test::TestBlendingWBOIT,
     test::TestPostProcessing,
     test::TestSkyBox,
-    test::TestSkyBox_Reflection
+    test::TestSkyBox_Reflection,
+    test::TestSkyBox_Refraction
     > 
     menu(window);
 
