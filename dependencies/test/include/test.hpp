@@ -8915,6 +8915,7 @@ class TestDepthTesting {
 
     ShaderProgram m_SlicingBoxShaderProgram;
 
+    bool slicing_box_preview{true};
     public:
     static constexpr std::string_view NameString{"Polygon Slicing (out of defined-bounds fragment discard)"};
     
@@ -9196,6 +9197,8 @@ class TestDepthTesting {
       m_SlicingBoxShaderProgram.SetUniformMat4f("model", slicing_box_model);
       m_SlicingBoxShaderProgram.SetUniformMat4f("view", view);
       m_SlicingBoxShaderProgram.SetUniformMat4f("projection", m_proj);
+      m_SlicingBoxShaderProgram.SetUniform1i("slicing_box_preview", slicing_box_preview);
+      
       VALIDATE_GL_(glDepthMask(GL_FALSE));
       VALIDATE_GL_(glDrawArrays(GL_TRIANGLES, 0, m_NormalizedCube.size() / 3));
       VALIDATE_GL_(glDepthMask(GL_TRUE));
@@ -9222,6 +9225,11 @@ class TestDepthTesting {
         m_sun.enabled = !m_sun.enabled;
       }
 
+      // slicing box preview on off
+      if (ImGui::IsKeyPressed(ImGuiKey_P, false)){
+        slicing_box_preview = !slicing_box_preview;
+      }
+
     }
 
     void OnImGuiRender(){
@@ -9229,6 +9237,8 @@ class TestDepthTesting {
       ImGui::Text("Press F to toggle flashlight on/off");
       // ImGui::Text("Press G to toggle bulb on/off");
       ImGui::Text("Press U to toggle sun on/off");
+      ImGui::Text("Press P to toggle slicing box preview on/off");
+
 
       ImGui::Spacing();
       ImGui::Spacing();

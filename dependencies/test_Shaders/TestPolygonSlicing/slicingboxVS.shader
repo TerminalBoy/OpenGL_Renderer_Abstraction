@@ -2,7 +2,7 @@
 
 layout (location = 0) in vec3 aPos;
 
-uniform mat4 model; // transform the model matrix to camera position, then transform it by the camera front vector 1 unit
+uniform mat4 model; // translate the model matrix to camera position, then translate it by the camera front vector n unit
  // also apply the yaw and pitch values of the camera relative to world coordinates into the model matrix
 uniform mat4 view;
 uniform mat4 projection;
