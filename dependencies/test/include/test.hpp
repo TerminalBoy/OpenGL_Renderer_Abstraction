@@ -8915,6 +8915,11 @@ class TestDepthTesting {
 
     ShaderProgram m_SlicingBoxShaderProgram;
 
+    glm::vec3 slicing_box_min_NoTransform;
+    glm::vec3 slicing_box_max_NoTransform;
+    glm::mat4 slicing_box_inverse_model;
+
+
     bool slicing_box_preview{true};
     public:
     static constexpr std::string_view NameString{"Polygon Slicing (out of defined-bounds fragment discard)"};
@@ -8951,7 +8956,10 @@ class TestDepthTesting {
                      "Assets/3D/TestPolygonSlicing/back.jpg"
                     ),
       m_SlicingBoxShaderProgram("dependencies/test_Shaders/TestPolygonSlicing/slicingboxVS.shader", 
-                            "dependencies/test_Shaders/TestPolygonSlicing/slicingboxFS.shader")
+                            "dependencies/test_Shaders/TestPolygonSlicing/slicingboxFS.shader"),
+      slicing_box_min_NoTransform(-0.5f),
+      slicing_box_max_NoTransform(0.5f)
+
 
     {
       std::cout << NameString << " Constructed\n";
@@ -9114,7 +9122,40 @@ class TestDepthTesting {
 
       //   // setting camera
       m_shader_program.SetUniformVec3f("camera.pos", m_camera.GetPosition());
+
+      // setting slicing data
+      m_shader_program.SetUniformVec3f("slicing_box_min_NoTransform", slicing_box_min_NoTransform);
+      m_shader_program.SetUniformVec3f("slicing_box_max_NoTransform", slicing_box_max_NoTransform);
+
+      //
+      glm::mat4 slicing_box_model(1.0f);
+      slicing_box_model = glm::translate(slicing_box_model, m_camera.GetPosition() );
+      slicing_box_model = glm::translate(slicing_box_model, m_camera.cameraFront * glm::vec3(2));
       
+      glm::mat4 rotation(1.0f); 
+
+      glm::vec3 front = glm::normalize(m_camera.cameraFront);
+      glm::vec3 right = glm::normalize(glm::cross(m_camera.cameraFront, m_camera.cameraUp));
+      glm::vec3 up = glm::normalize(glm::cross(right, front));
+
+
+      rotation[0] = glm::vec4(right, 0.0f);
+      rotation[1] = glm::vec4(up, 0.0f);
+      rotation[2] = glm::vec4(-front, 0.0f);
+
+
+
+      // slicing_box_model = glm::rotate(slicing_box_model, glm::radians(-m_camera.yaw), glm::vec3(0.0f, 1.0f, 0.0f));
+      // slicing_box_model = glm::rotate(slicing_box_model, glm::radians(m_camera.pitch), glm::vec3(1.0f, 0.0f, 0.0f));
+
+
+
+      slicing_box_model *= rotation;
+
+      slicing_box_inverse_model = glm::inverse(slicing_box_model);
+
+      m_shader_program.SetUniformMat4f("slicing_box_inverse_model", slicing_box_inverse_model);
+
 
       VALIDATE_GL_(glClearColor(0.1f, 0.1f, 0.1f, 1.f));
       VALIDATE_GL_(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
@@ -9169,36 +9210,11 @@ class TestDepthTesting {
       m_NormalizedCubeVA.bind();
 
       
-      //
-      glm::mat4 slicing_box_model(1.0f);
-      slicing_box_model = glm::translate(slicing_box_model, m_camera.GetPosition() );
-      slicing_box_model = glm::translate(slicing_box_model, m_camera.cameraFront * glm::vec3(2));
-      
-      glm::mat4 rotation(1.0f); 
-
-      glm::vec3 front = glm::normalize(m_camera.cameraFront);
-      glm::vec3 right = glm::normalize(glm::cross(m_camera.cameraFront, m_camera.cameraUp));
-      glm::vec3 up = glm::normalize(glm::cross(right, front));
-
-
-      rotation[0] = glm::vec4(right, 0.0f);
-      rotation[1] = glm::vec4(up, 0.0f);
-      rotation[2] = glm::vec4(-front, 0.0f);
-
-
-
-      // slicing_box_model = glm::rotate(slicing_box_model, glm::radians(-m_camera.yaw), glm::vec3(0.0f, 1.0f, 0.0f));
-      // slicing_box_model = glm::rotate(slicing_box_model, glm::radians(m_camera.pitch), glm::vec3(1.0f, 0.0f, 0.0f));
-
-
-
-      slicing_box_model *= rotation;
-
       m_SlicingBoxShaderProgram.SetUniformMat4f("model", slicing_box_model);
       m_SlicingBoxShaderProgram.SetUniformMat4f("view", view);
       m_SlicingBoxShaderProgram.SetUniformMat4f("projection", m_proj);
       m_SlicingBoxShaderProgram.SetUniform1i("slicing_box_preview", slicing_box_preview);
-      
+
       VALIDATE_GL_(glDepthMask(GL_FALSE));
       VALIDATE_GL_(glDrawArrays(GL_TRIANGLES, 0, m_NormalizedCube.size() / 3));
       VALIDATE_GL_(glDepthMask(GL_TRUE));
@@ -9228,6 +9244,11 @@ class TestDepthTesting {
       // slicing box preview on off
       if (ImGui::IsKeyPressed(ImGuiKey_P, false)){
         slicing_box_preview = !slicing_box_preview;
+      }
+       
+      // set slicing coordinates
+      if (ImGui::IsKeyPressed(ImGuiKey_C, false)){
+        
       }
 
     }

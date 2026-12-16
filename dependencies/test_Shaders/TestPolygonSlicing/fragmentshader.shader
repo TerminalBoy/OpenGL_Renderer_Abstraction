@@ -74,6 +74,11 @@ uniform samplerCube skybox;
 uniform bool rendering_light_source;
 uniform bool alpha_discard;
 
+uniform vec3 slicing_box_min_NoTransform;
+uniform vec3 slicing_box_max_NoTransform;
+uniform mat4 slicing_box_inverse_model;
+
+
 
 vec3 Perform_DirectionalLighting(in DirectionalLight f_light, 
 															in vec3 f_normal,
@@ -226,12 +231,25 @@ void main() {
 		}
 	}
 
+	vec4 slicetestFragPos = slicing_box_inverse_model * vec4(FragPos, 1.0);
+
+	if(
+		slicetestFragPos.x < slicing_box_max_NoTransform.x &&
+		slicetestFragPos.y < slicing_box_max_NoTransform.y &&
+		slicetestFragPos.z < slicing_box_max_NoTransform.z &&
+
+		slicetestFragPos.x > slicing_box_min_NoTransform.x &&
+		slicetestFragPos.y > slicing_box_min_NoTransform.y &&
+		slicetestFragPos.z > slicing_box_min_NoTransform.z
+	) discard;
+
+
 	vec3 result_directional = Perform_DirectionalLighting(sun, Normal, TexCoords, FragPos, camera);
 	vec3 result_point =  Perform_PointLighting(bulb, Normal, TexCoords, FragPos, camera);
 	vec3 result_spot = Perform_Spotlighting(flashlight, Normal, TexCoords, FragPos, camera);
 	vec3 result_skybox_refraction = Perform_SkyboxRefraction(Normal, FragPos, camera);
-	vec3 result = result_directional + result_point + result_spot + result_skybox_refraction;
-	//vec3 result = result_directional + result_point + result_spot;
+	//vec3 result = result_directional + result_point + result_spot + result_skybox_refraction;
+	vec3 result = result_directional + result_point + result_spot;
 
 	FragColor = vec4(result, 1.0);
 
