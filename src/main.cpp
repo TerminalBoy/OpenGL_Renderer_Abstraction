@@ -84,7 +84,8 @@ int main() {
     test::TestPostProcessing,
     test::TestSkyBox,
     test::TestSkyBox_Reflection,
-    test::TestSkyBox_Refraction
+    test::TestSkyBox_Refraction,
+    test::TestPolygonSlicing
     > 
     menu(window);
 
