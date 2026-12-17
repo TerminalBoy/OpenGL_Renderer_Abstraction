@@ -9254,6 +9254,7 @@ class TestDepthTesting {
       // ImGui::Text("Press G to toggle bulb on/off");
       ImGui::Text("Press U to toggle sun on/off");
       ImGui::Text("Press P to toggle slicing box preview on/off");
+      ImGui::Text("Press C to Slice anything inside slicing box");
 
 
       ImGui::Spacing();
